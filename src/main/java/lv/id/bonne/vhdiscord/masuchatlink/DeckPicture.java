@@ -19,6 +19,13 @@ import iskallia.vault.core.card.Card;
 import iskallia.vault.core.card.CardDeck;
 import iskallia.vault.core.card.CardEntry;
 import iskallia.vault.core.card.CardPos;
+import iskallia.vault.core.card.deck.CoreLine;
+import iskallia.vault.core.card.deck.CoreLineText;
+import iskallia.vault.core.card.deck.DeckCardValues;
+import iskallia.vault.core.card.deck.DeckCore;
+import iskallia.vault.core.card.deck.DeckRows;
+import iskallia.vault.core.card.deck.DeckShape;
+import iskallia.vault.init.ModConfigs;
 import iskallia.vault.item.CardDeckItem;
 import lv.id.bonne.vhdiscord.parser.DeckTooltips;
 import net.minecraft.network.chat.Component;
@@ -90,7 +97,7 @@ public final class DeckPicture
                 lines.add(modLine);
             }
 
-            return new Picture(DeckPicture.screen(deck, DeckPicture.titleOf(itemStack)), lines);
+            return new Picture(DeckPicture.screen(itemStack, deck, DeckPicture.titleOf(itemStack)), lines);
         });
     }
 
@@ -108,14 +115,17 @@ public final class DeckPicture
 
 
     /**
-     * Every slot of the deck's layout, with the card in it where there is one.
+     * Every slot of the deck's layout, with the card in it where there is one, plus optional 4.0.2+ deck icon, perk,
+     * foil flags, and installed core details.
      *
+     * @param itemStack the deck item.
      * @param deck the deck.
      * @param title the deck's title.
      * @return the deck screen.
      */
-    private static TooltipDeck screen(CardDeck deck, String title)
+    private static TooltipDeck screen(ItemStack itemStack, CardDeck deck, String title)
     {
+        boolean shapedModel = DeckTooltips.hasShapedDeckModel();
         Set<CardPos> positions = deck.getSlots();
         int minimumX = positions.stream().mapToInt(position -> position.x).min().orElse(0);
         int minimumY = positions.stream().mapToInt(position -> position.y).min().orElse(0);
@@ -130,10 +140,112 @@ public final class DeckPicture
             String icon = face == null ? null : card.map(DeckPicture::iconOf).orElse(null);
             double iconTop = card.map(DeckPicture::iconTopOf).orElse(0.0);
             boolean arcane = position.allowedGroups != null && position.allowedGroups.contains("Arcane");
-            slots.add(new TooltipDeck.Slot(position.x - minimumX, position.y - minimumY, face, icon, iconTop, arcane));
+            boolean foil = shapedModel && card.map(DeckCardValues::isFoil).orElse(false);
+            slots.add(new TooltipDeck.Slot(position.x - minimumX, position.y - minimumY, face, icon, iconTop, arcane, foil, false));
         }
 
-        return new TooltipDeck(title, columns, rows, slots);
+        if (!shapedModel)
+        {
+            return new TooltipDeck(title, columns, rows, slots);
+        }
+
+        String deckIcon = DeckPicture.deckIconOf(itemStack);
+        String perk = DeckRows.shapeOf(deck)
+            .flatMap(DeckShape::deckPerk)
+            .map(value -> value.text(value.strength(deck)))
+            .orElse(null);
+        TooltipDeck.Core core = DeckPicture.coreOf(deck);
+        return new TooltipDeck(title, columns, rows, slots, deckIcon, perk, null, core);
+    }
+
+
+    private static String deckIconOf(ItemStack itemStack)
+    {
+        String lookId = CardDeckItem.getId(itemStack);
+        if (lookId == null || lookId.isBlank())
+        {
+            return null;
+        }
+        return ModConfigs.CARD_DECK.getLookModelId(lookId)
+            .map(Object::toString)
+            .map(DeckPicture::modelLeaf)
+            .orElse(null);
+    }
+
+
+    private static TooltipDeck.Core coreOf(CardDeck deck)
+    {
+        DeckCore core = deck.getCore();
+        if (core == null)
+        {
+            return null;
+        }
+
+        List<DeckRows.LineState> states = DeckRows.coreLines(deck);
+        List<TooltipDeck.CoreLine> coreLines = new ArrayList<>();
+        boolean hasRequirement = false;
+        boolean allRequirementsMet = true;
+
+        for (DeckRows.LineState state : states)
+        {
+            CoreLine line = state.line();
+            Component headline = CoreLineText.headline(line);
+            String color = DeckPicture.firstColourHex(headline, CoreLineText.lineInk(line));
+            String requirement = null;
+            Boolean met = null;
+
+            if (line.kind().isStat() && state.progress() != null)
+            {
+                requirement = CoreLineText.requirement(line, state.progress()).getString();
+                met = state.met();
+                hasRequirement = true;
+                if (!state.met())
+                {
+                    allRequirementsMet = false;
+                }
+            }
+
+            coreLines.add(new TooltipDeck.CoreLine(headline.getString(), color, requirement, met));
+        }
+
+        String color = String.format("#%06X", core.nameColour() & 0xFFFFFF);
+        String icon = DeckPicture.modelLeaf(core.modelId());
+        Boolean active = hasRequirement ? allRequirementsMet : null;
+        return new TooltipDeck.Core(core.name(), color, icon, core.greed(), active, coreLines);
+    }
+
+
+    private static String firstColourHex(Component component, int fallbackRgb)
+    {
+        String[] found = new String[1];
+        component.visit((style, text) ->
+        {
+            if (found[0] == null && !text.isBlank() && style.getColor() != null)
+            {
+                found[0] = String.format("#%06X", style.getColor().getValue() & 0xFFFFFF);
+            }
+            return Optional.empty();
+        }, Style.EMPTY);
+        return found[0] != null ? found[0] : String.format("#%06X", fallbackRgb & 0xFFFFFF);
+    }
+
+
+    private static String modelLeaf(String model)
+    {
+        if (model == null || model.isBlank())
+        {
+            return null;
+        }
+        int hash = model.indexOf('#');
+        String stripped = hash >= 0 ? model.substring(0, hash) : model;
+        int colon = stripped.indexOf(':');
+        if (colon >= 0)
+        {
+            stripped = stripped.substring(colon + 1);
+        }
+        int slash = stripped.lastIndexOf('/');
+        String leaf = slash >= 0 ? stripped.substring(slash + 1) : stripped;
+        return leaf.isBlank() ? null : leaf;
     }
 
 

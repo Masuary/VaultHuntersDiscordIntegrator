@@ -89,6 +89,12 @@ public final class DeckTooltips
     }
 
 
+    public static boolean hasShapedDeckModel()
+    {
+        return LegacyVaultItemApi.hasShapedDeckModel();
+    }
+
+
     public static boolean isDescribable(CardDeck deck)
     {
         return TooltipLimits.isDescribableDeck(LegacyVaultItemApi.deckSocketCount(deck), deck.getSlots().size());

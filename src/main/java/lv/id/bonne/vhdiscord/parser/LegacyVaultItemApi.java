@@ -20,9 +20,11 @@ import iskallia.vault.core.vault.Vault;
 import iskallia.vault.core.vault.VaultUtils;
 import iskallia.vault.gear.attribute.VaultGearAttributeInstance;
 import iskallia.vault.gear.data.VaultGearData;
+import iskallia.vault.gear.item.VaultGearItem;
 import iskallia.vault.gear.marks.GearMark;
 import iskallia.vault.gear.marks.GearMarks;
 import iskallia.vault.init.ModConfigs;
+import iskallia.vault.init.ModGearAttributes;
 import iskallia.vault.item.AugmentItem;
 import iskallia.vault.item.DeckSocketItem;
 import iskallia.vault.item.ItemShardPouch;
@@ -79,6 +81,16 @@ final class LegacyVaultItemApi
     private static final Optional<Class<?>> VOID_STONE_ITEM = LegacyVaultItemApi.findClass("iskallia.vault.item.gear.VoidStoneItem");
 
     private static final Optional<Class<?>> GEAR_MARKS = LegacyVaultItemApi.findClass("iskallia.vault.gear.marks.GearMarks");
+
+    private static final Optional<Class<?>> DRIP_POWER = LegacyVaultItemApi.findClass("iskallia.vault.gear.drip.DripPower");
+
+    private static final Optional<Class<?>> SEAL_DEAL_LINES = LegacyVaultItemApi.findClass("iskallia.vault.gear.tooltip.SealDealTooltipLines");
+
+    private static final Optional<Class<?>> UNIQUE_EFFECTS = LegacyVaultItemApi.findClass("iskallia.vault.gear.unique.UniqueEffects");
+
+    private static final Optional<Method> GEAR_IS_IMMORTAL = LegacyVaultItemApi.findMethod(VaultGearItem.class, "isImmortal", ItemStack.class);
+
+    private static final boolean HAS_LEGENDARY_PENDING = LegacyVaultItemApi.hasField(ModGearAttributes.class, "LEGENDARY_PENDING");
 
     private static final Optional<Method> LEGACY_GEAR_IS_SEALED = LegacyVaultItemApi.findMethod(VaultGearData.class, "isSealed");
 
@@ -342,7 +354,48 @@ final class LegacyVaultItemApi
     }
 
 
-    static boolean hasShapedDeckModel()
+    static boolean hasGearMarks()
+    {
+        return GEAR_MARKS.isPresent();
+    }
+
+
+    static boolean hasDrip()
+    {
+        return DRIP_POWER.isPresent();
+    }
+
+
+    static boolean hasSealDeals()
+    {
+        return SEAL_DEAL_LINES.isPresent();
+    }
+
+
+    static boolean hasUniqueEffects()
+    {
+        return UNIQUE_EFFECTS.isPresent();
+    }
+
+
+    static boolean hasLegendaryPending()
+    {
+        return HAS_LEGENDARY_PENDING;
+    }
+
+
+    static boolean isImmortalGear(ItemStack stack)
+    {
+        if (GEAR_IS_IMMORTAL.isEmpty() || !(stack.getItem() instanceof VaultGearItem gearItem))
+        {
+            return false;
+        }
+
+        return Boolean.TRUE.equals(LegacyVaultItemApi.invoke(GEAR_IS_IMMORTAL.get(), gearItem, stack));
+    }
+
+
+    public static boolean hasShapedDeckModel()
     {
         return DECK_GET_CORE.isPresent();
     }
@@ -388,6 +441,20 @@ final class LegacyVaultItemApi
         Class<?> activePotion = ACTIVE_POTION.orElseThrow(() -> new IllegalStateException("This Vault Hunters build has no ActivePotion"));
         return LegacyVaultItemApi.findMethod(activePotion, name, Player.class).
             orElseThrow(() -> new IllegalStateException(activePotion.getName() + "." + name + "(Player) is missing"));
+    }
+
+
+    private static boolean hasField(Class<?> owner, String name)
+    {
+        try
+        {
+            owner.getField(name);
+            return true;
+        }
+        catch (NoSuchFieldException absent)
+        {
+            return false;
+        }
     }
 
 

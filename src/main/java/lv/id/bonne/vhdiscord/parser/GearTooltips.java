@@ -31,9 +31,14 @@ import iskallia.vault.gear.attribute.VaultGearAttribute;
 import iskallia.vault.gear.attribute.VaultGearAttributeInstance;
 import iskallia.vault.gear.attribute.VaultGearModifier;
 import iskallia.vault.gear.data.VaultGearData;
+import iskallia.vault.gear.drip.DripLevel;
+import iskallia.vault.gear.drip.DripPower;
 import iskallia.vault.gear.etching.EtchingHelper;
 import iskallia.vault.gear.etching.EtchingTooltipLines;
 import iskallia.vault.gear.item.VaultGearItem;
+import iskallia.vault.gear.marks.GearMarks;
+import iskallia.vault.gear.tooltip.SealDealTooltipLines;
+import iskallia.vault.gear.unique.UniqueEffects;
 import iskallia.vault.init.ModConfigs;
 import iskallia.vault.init.ModDynamicModels;
 import iskallia.vault.greed.house.HouseItems;
@@ -101,6 +106,21 @@ final class GearTooltips
 
     private static final int INSCRIPTION_COMPLETION_COLOUR = 0x48BAF8;
 
+    private static final int ETCHING_NAME_COLOUR = 0xFFAA00;
+
+    private static final int LEGENDARY_PENDING_COLOUR = 0xF1E534;
+
+    private static final int[][] DRIP_COLOUR_STOPS = {
+        {1, 16104704},
+        {4, 916975},
+        {7, 3830527},
+        {10, 16647346},
+        {13, 16721408},
+        {16, 16737510},
+        {18, 9055231},
+        {20, 16777215}
+    };
+
     /**
      * An etching description placeholder for an effect name, e.g. %svalue/effect.
      */
@@ -155,6 +175,13 @@ final class GearTooltips
         builder.append("**Level:** ").append(data.getItemLevel()).append("\n");
         TooltipColorHints.recordValue("Level", TooltipLines.LEVEL_COLOUR);
 
+        // Add Greed Tier (VH 4.0.2+)
+        GearTooltips.greedTierOf(data).filter(tier -> tier > 0).ifPresent(greedTier ->
+        {
+            builder.append("**Greed Tier:** ").append(greedTier).append("\n");
+            TooltipColorHints.recordValue("Greed Tier", TooltipLines.LEVEL_COLOUR);
+        });
+
         // Add crafter name
         data.getFirstValue(ModGearAttributes.CRAFTED_BY).ifPresent(crafter ->
         {
@@ -183,8 +210,9 @@ final class GearTooltips
                     break;
                 }
 
-                builder.append("**Rarity:** ").append(data.getRarity().getDisplayName().getString()).append("\n");
-                TooltipColorHints.recordValue("Rarity", data.getRarity().getDisplayName());
+                Component rarityName = LegacyVaultItemApi.hasGearMarks() ? GearMarks.kindName(data) : data.getRarity().getDisplayName();
+                builder.append("**Rarity:** ").append(rarityName.getString()).append("\n");
+                TooltipColorHints.recordValue("Rarity", rarityName);
             }
         }
 
@@ -204,28 +232,35 @@ final class GearTooltips
                 }
             }
 
-            // Add Repair text.
-            int usedRepairs = data.getUsedRepairSlots();
-            int totalRepairs = data.getRepairSlots();
-
-            if (totalRepairs > 0 && !jewel)
+            if (!jewel && LegacyVaultItemApi.isImmortalGear(itemStack))
             {
-                builder.append(GearTooltips.createRepairText(usedRepairs, totalRepairs)).append("\n");
+                TooltipLines.appendStyledLine(builder, "Unbreakable", new TextComponent("Unbreakable").withStyle(ChatFormatting.AQUA));
             }
+            else
+            {
+                // Add Repair text.
+                int usedRepairs = data.getUsedRepairSlots();
+                int totalRepairs = data.getRepairSlots();
 
-            // Add Durability
-            if (!jewel && VaultGearItem.of(itemStack).isBroken(itemStack))
-            {
-                builder.append("**Durability:** ").append("BROKEN").append("\n");
-                TooltipColorHints.recordValue("Durability", BROKEN_COLOUR);
-            }
-            else if (!jewel && itemStack.isDamageableItem() && itemStack.getMaxDamage() > 0)
-            {
-                builder.append("**Durability:** ").append("%d/%d".formatted(
-                    itemStack.getMaxDamage() - itemStack.getDamageValue(),
-                        itemStack.getMaxDamage())).
-                    append("\n");
-                TooltipColorHints.recordValue("Durability", DURABILITY_COLOUR);
+                if (totalRepairs > 0 && !jewel)
+                {
+                    builder.append(GearTooltips.createRepairText(usedRepairs, totalRepairs)).append("\n");
+                }
+
+                // Add Durability
+                if (!jewel && VaultGearItem.of(itemStack).isBroken(itemStack))
+                {
+                    builder.append("**Durability:** ").append("BROKEN").append("\n");
+                    TooltipColorHints.recordValue("Durability", BROKEN_COLOUR);
+                }
+                else if (!jewel && itemStack.isDamageableItem() && itemStack.getMaxDamage() > 0)
+                {
+                    builder.append("**Durability:** ").append("%d/%d".formatted(
+                        itemStack.getMaxDamage() - itemStack.getDamageValue(),
+                            itemStack.getMaxDamage())).
+                        append("\n");
+                    TooltipColorHints.recordValue("Durability", DURABILITY_COLOUR);
+                }
             }
 
             // Add Model
@@ -248,15 +283,18 @@ final class GearTooltips
                     }
                 });
 
-            // Add Etching info if present
+            GearTooltips.appendImportantBaseFlags(builder, data, itemStack);
+
+            // Add Etching info if present (with full VH colour tags preserved)
             data.getFirstValue(ModGearAttributes.ETCHING).ifPresent(etchingId -> {
                 VaultEtchingConfig.EtchingEntry etchingEntry = ModConfigs.ETCHINGS.getEtchingConfig(etchingId);
                 if (etchingEntry != null)
                 {
                     String etchingDesc = GearTooltips.etchingDescription(etchingEntry.getDescription(), itemStack);
-                    etchingDesc = etchingDesc.replaceAll("<[^>]+>", "");
+                    Component styledDesc = TextUtil.applyColorTags(etchingDesc);
                     builder.append("**Etching:** ").append(etchingEntry.getName()).append("\n");
-                    builder.append(etchingDesc).append("\n");
+                    TooltipColorHints.recordValue("Etching", ETCHING_NAME_COLOUR);
+                    TooltipLines.appendStyledLine(builder, styledDesc.getString(), styledDesc);
                 }
             });
 
@@ -285,12 +323,29 @@ final class GearTooltips
             {
                 GearTooltips.addAffixList(builder, data, VaultGearModifier.AffixType.SUFFIX, itemStack);
             }
+
+            if (LegacyVaultItemApi.hasDrip())
+            {
+                GearTooltips.appendDripLine(builder, itemStack);
+            }
+
+            if (LegacyVaultItemApi.hasSealDeals())
+            {
+                GearTooltips.appendSealDeals(builder, itemStack);
+            }
         }
 
         if (data.isImbued())
         {
             builder.append("\n").append("**Imbued**");
             TooltipColorHints.record("Imbued", new TextComponent("Imbued").withStyle(Style.EMPTY.withColor(IMBUED_COLOUR)));
+        }
+
+        if (LegacyVaultItemApi.hasLegendaryPending() && data.hasAttribute(ModGearAttributes.LEGENDARY_PENDING))
+        {
+            builder.append("\n").append("One affix turns Legendary");
+            TooltipColorHints.record("One affix turns Legendary",
+                new TextComponent("One affix turns Legendary").withStyle(Style.EMPTY.withColor(LEGENDARY_PENDING_COLOUR)));
         }
 
         if (LegacyVaultItemApi.isGearSealed(data))
@@ -305,6 +360,68 @@ final class GearTooltips
             TooltipColorHints.record("Corrupted (Unmodifiable Item)",
                 new TextComponent("Corrupted").withStyle(Style.EMPTY.withColor(CORRUPTED_COLOUR)).
                     append(new TextComponent(" (Unmodifiable Item)").withStyle(ChatFormatting.GRAY)));
+        }
+    }
+
+
+    private static void appendImportantBaseFlags(StringBuilder builder, VaultGearData data, ItemStack itemStack)
+    {
+        data.getAttributes(ModGearAttributes.SOULBOUND)
+            .filter(VaultGearAttributeInstance::getValue)
+            .forEach(attr -> attr.getDisplay(data, VaultGearModifier.AffixType.IMPLICIT, itemStack, false)
+                .ifPresent(display -> TooltipLines.appendStyledLine(builder, display.getString(), display)));
+
+        data.getAttributes(ModGearAttributes.NON_RECYCLABLE)
+            .filter(VaultGearAttributeInstance::getValue)
+            .forEach(attr -> attr.getDisplay(data, VaultGearModifier.AffixType.IMPLICIT, itemStack, false)
+                .ifPresent(display -> TooltipLines.appendStyledLine(builder, display.getString(), display)));
+    }
+
+
+    private static void appendDripLine(StringBuilder builder, ItemStack itemStack)
+    {
+        VaultGearType type = DripPower.dripGearType(itemStack);
+        if (type == null)
+        {
+            return;
+        }
+        int level = DripLevel.get(itemStack);
+        if (level <= 0)
+        {
+            return;
+        }
+        boolean held = DripPower.isHeldType(type);
+        int pct = Math.round((held ? DripPower.heldDamageBonus(level) : DripPower.wornDamageReduction(level)) * 100.0F);
+        String effect = held ? pct + "% more damage while held" : pct + "% less damage taken while worn";
+        int rgb = GearTooltips.dripColourFor(level);
+        MutableComponent line = new TextComponent("Drip +" + level)
+            .withStyle(Style.EMPTY.withColor(rgb))
+            .append(new TextComponent(": " + effect).withStyle(ChatFormatting.GRAY));
+        TooltipLines.appendStyledLine(builder, line.getString(), line);
+    }
+
+
+    private static int dripColourFor(int level)
+    {
+        int rgb = DRIP_COLOUR_STOPS[0][1];
+        for (int[] stop : DRIP_COLOUR_STOPS)
+        {
+            if (level >= stop[0])
+            {
+                rgb = stop[1];
+            }
+        }
+        return rgb;
+    }
+
+
+    private static void appendSealDeals(StringBuilder builder, ItemStack itemStack)
+    {
+        List<Component> deals = new java.util.ArrayList<>();
+        SealDealTooltipLines.add(itemStack, deals);
+        for (Component line : deals)
+        {
+            TooltipLines.appendStyledLine(builder, line.getString(), line);
         }
     }
 
@@ -782,6 +899,16 @@ final class GearTooltips
         VaultGearModifier.AffixType type,
         ItemStack stack)
     {
+        if (LegacyVaultItemApi.hasUniqueEffects())
+        {
+            Optional<MutableComponent> uniqueLine = UniqueEffects.oneLine(modifier, stack, false);
+            if (uniqueLine.isPresent())
+            {
+                TooltipLines.appendStyledLine(builder, uniqueLine.get().getString(), uniqueLine.get());
+                return;
+            }
+        }
+
         Optional.ofNullable(modifier.getAttribute().getReader().getDisplay(modifier, data, type, stack)).
             map(text -> {
                 MutableComponent styled = AffixCategoryStyle.apply(modifier, text);
@@ -812,17 +939,18 @@ final class GearTooltips
 
                 if (tierDisplay != null)
                 {
-                    String legendaryInfo = modifier.hasCategory(VaultGearModifier.AffixCategory.LEGENDARY) ? "**Legendary** " : "";
+                    boolean legendary = modifier.hasCategory(VaultGearModifier.AffixCategory.LEGENDARY);
+                    String rangeText = tierDisplay.getString();
 
-                    if (tierDisplay.getString().isEmpty())
+                    if (!rangeText.isEmpty())
                     {
-                        builder.append(" (%sT%s)".formatted(legendaryInfo, modifier.getRolledTier() + 1));
-                    }
-                    else
-                    {
-                        builder.append(" (%sT%s: ".formatted(legendaryInfo, modifier.getRolledTier() + 1));
-                        builder.append(tierDisplay.getString());
+                        builder.append(legendary ? " (**Legendary** " : " (");
+                        builder.append(rangeText);
                         builder.append(")");
+                    }
+                    else if (legendary)
+                    {
+                        builder.append(" (**Legendary**)");
                     }
                 }
 
