@@ -83,7 +83,7 @@ public final class DeckPicture
 
         return CardDeckItem.getCardDeck(itemStack).filter(DeckTooltips::isDescribable).map(deck ->
         {
-            List<List<TooltipSegment>> lines = DeckPicture.statsLines(deck, DeckTooltips.greedTierOf(linkingPlayer));
+            List<List<TooltipSegment>> lines = DeckPicture.statsLines(deck, linkingPlayer);
 
             if (modLine != null)
             {
@@ -261,11 +261,11 @@ public final class DeckPicture
      * @param greedTier the greed tier the attributes' greed bonus is worked out for.
      * @return the lines.
      */
-    private static List<List<TooltipSegment>> statsLines(CardDeck deck, int greedTier)
+    private static List<List<TooltipSegment>> statsLines(CardDeck deck, ServerPlayer linkingPlayer)
     {
         List<List<TooltipSegment>> lines = new ArrayList<>();
 
-        for (Component line : DeckTooltips.deckLines(deck, greedTier))
+        for (Component line : DeckTooltips.deckLines(deck, linkingPlayer))
         {
             lines.add(DeckPicture.segmentsOf(line));
         }

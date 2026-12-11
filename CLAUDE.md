@@ -13,8 +13,8 @@ Forge 1.18.2 server-side mod that bridges Vault Hunters items and events to Disc
 
 - Java 17 required
 - Forge 40.2.9 / Minecraft 1.18.2
-- Vault Hunters is not on a public Maven: `-PvaultJarPath=<path>/the_vault-<version>.jar` (default `/mnt/data/AI/docs/minecraft/artifacts/forge/1.18.2/the_vault-1.18.2-22.0.0-remastered.7209.jar`); the build resolves it through a flatDir on the jar's folder, so the file must be named `the_vault-<version>.jar`.
-- MasuChatLink is not on CurseMaven: `-Pmasuchatlink_jar=<path>` (default this machine's `MasuChatLink/build/libs/masuchatlink-1.3.0.jar`).
+- Vault Hunters is not on a public Maven: `-PvaultJarPath=<path>/the_vault-<version>.jar` (default `/mnt/data/AI/docs/minecraft/artifacts/forge/1.18.2/the_vault-1.18.2-22.0.2-remastered.7275.jar`); the build resolves it through a flatDir on the jar's folder, so the file must be named `the_vault-<version>.jar`.
+- MasuChatLink is not on CurseMaven: `-Pmasuchatlink_jar=<path>` (default this machine's `MasuChatLink/build/libs/masuchatlink-1.3.1.jar`).
 - `gradlew` is not executable in git; run it with `sh ./gradlew` in a fresh checkout or worktree.
 
 ## Architecture
@@ -33,10 +33,10 @@ Package dependencies run one way: root -> `masuchatlink` -> `parser` -> `vaulthu
 ### Mixin Configs
 
 Four mixin JSON files in `src/main/resources/`:
-- `mixins.vhdiscord.dcintegration.json` - 7 mixins, conditional on dcintegration mod
+- `mixins.vhdiscord.dcintegration.json` - 7 mixins, conditional on dcintegration mod (`MixinAchievementCompleteTask` is `@Pseudo` and gated on `AchievementCompleteTask` presence, removed in VH 7275)
 - `mixins.vhdiscord.mc2discord.json` - 1 mixin, conditional on mc2discord (excludes v3.x)
-- `mixins.vhdiscord.sdlink.json` - 7 mixins, conditional on sdlink mod
-- `mixins.vhdiscord.vaulthunters.json` - always loaded, server only: 2 accessor mixins, plus `MixinCardDeck`, `MixinDeckModifier` and `MixinDeckModifierShiftKey`, which let VH's client-side deck tooltip (and Wold's Vaults' deck modifiers, `@Pseudo`) run on a dedicated server for `parser/DeckTooltips`, and `MixinVaultGearModifierReader` and `MixinVaultCharmItem`, which answer `applyAccessibilityColour` and the god charm name as the default options do (since 7209 `ModOptions` cannot initialise on a dedicated server; without the charm one every server lookup of an identified god charm's name throws, Quark links included). A new deck modifier class that asks `Screen.hasShiftDown()` belongs in `MixinDeckModifierShiftKey`; until then it is written by name.
+- `mixins.vhdiscord.sdlink.json` - 7 mixins, conditional on sdlink mod (`MixinAchievementCompleteTask` gated on `AchievementCompleteTask` presence)
+- `mixins.vhdiscord.vaulthunters.json` - always loaded, server only: 2 accessor mixins, plus `MixinCardDeck` (`@Pseudo` for pre-7275/Wold's 4-arg `addText`), `MixinDeckModifier` and `MixinDeckModifierShiftKey`, which let VH's client-side deck tooltip (and Wold's Vaults' deck modifiers, `@Pseudo`) run on a dedicated server for `parser/DeckTooltips`, and `MixinVaultGearModifierReader` and `MixinVaultCharmItem`, which answer `applyAccessibilityColour` and the god charm name as the default options do (since 7209 `ModOptions` cannot initialise on a dedicated server; without the charm one every server lookup of an identified god charm's name throws, Quark links included). On VH 7275+ (`1.15.0`), `GearTooltips`, `CardTooltips`, `DeckTooltips`, and `DeckPicture` use `GearMarks`, 5-arg `CardDeck.addText(..., level)`, vault-level scaling, and `DeckCore` + `CoreLineText`, while falling back via `LegacyVaultItemApi` on older VH/Wold's builds. A new deck modifier class that asks `Screen.hasShiftDown()` belongs in `MixinDeckModifierShiftKey`; until then it is written by name.
 
 ### Item text (`parser`)
 
@@ -60,7 +60,7 @@ The listener attaches a `ChatRelayItem` with lines, slots and deck; the MasuCraf
 
 ### Vault Hunters Version
 
-- Compiles against Vault Hunters Remastered 7209 (Skyvault Update 4), see Build.
+- Compiles against Vault Hunters Remastered 7275 (Skyvault 4.0.2), see Build.
 - Decompiled 7209 source: `git show new:iskallia/vault/<path>` in `/mnt/data/Projects/skyvault-update4-2026-11-20/2-jar-diff/source-diff` (tag `old` = 6956).
 - Wold's Vaults runs Vault Hunters 3.21.6 (`/mnt/data/Minecraft/Servers/Wolds/servers/ZEST/mods/the_vault-1.18.2-3.21.6.6884.jar`): check a built jar against it with `~/.claude/tools/jar-link-check --package iskallia/vault/ --target <that jar> build/libs/vhdiscord-<version>.jar`; only the 7209 paths behind `LegacyVaultItemApi` and the id `switch` may be missing there.
 
@@ -70,7 +70,7 @@ Always verify methods exist in the actual compiled dependency before using them.
 
 | Dependency | CurseForge File ID |
 |---|---|
-| Vault Hunters | Remastered 7209 local jar (`-PvaultJarPath`) |
+| Vault Hunters | Remastered 7275 local jar (`-PvaultJarPath`) |
 | DCIntegration | 4775508 |
 | MC2Discord | 4769533 |
 | SDLink | 4777012 |

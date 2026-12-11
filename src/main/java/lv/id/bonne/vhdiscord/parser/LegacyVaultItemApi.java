@@ -15,11 +15,16 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import iskallia.vault.core.card.CardDeck;
+import iskallia.vault.core.card.modifier.deck.DeckModifier;
 import iskallia.vault.core.vault.Vault;
 import iskallia.vault.core.vault.VaultUtils;
 import iskallia.vault.gear.attribute.VaultGearAttributeInstance;
+import iskallia.vault.gear.data.VaultGearData;
+import iskallia.vault.gear.marks.GearMark;
+import iskallia.vault.gear.marks.GearMarks;
 import iskallia.vault.init.ModConfigs;
 import iskallia.vault.item.AugmentItem;
+import iskallia.vault.item.DeckSocketItem;
 import iskallia.vault.item.ItemShardPouch;
 import iskallia.vault.item.SoulFlameItem;
 import iskallia.vault.item.bottle.BottleItem;
@@ -27,7 +32,9 @@ import iskallia.vault.item.crystal.modifiers.CrystalModifiers;
 import iskallia.vault.item.gear.VaultCharmItem;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 
 
 /**
@@ -68,6 +75,22 @@ final class LegacyVaultItemApi
         LegacyVaultItemApi.findMethod("iskallia.vault.config.greed.GreedBoxConfig", "getGreedyMealVaultXpRange");
 
     private static final Optional<Class<?>> ACTIVE_POTION = LegacyVaultItemApi.findClass("iskallia.vault.item.bottle.ActivePotion");
+
+    private static final Optional<Class<?>> VOID_STONE_ITEM = LegacyVaultItemApi.findClass("iskallia.vault.item.gear.VoidStoneItem");
+
+    private static final Optional<Class<?>> GEAR_MARKS = LegacyVaultItemApi.findClass("iskallia.vault.gear.marks.GearMarks");
+
+    private static final Optional<Method> LEGACY_GEAR_IS_SEALED = LegacyVaultItemApi.findMethod(VaultGearData.class, "isSealed");
+
+    private static final Optional<Method> LEGACY_DECK_SOCKET_COUNT = LegacyVaultItemApi.findMethod(CardDeck.class, "getSocketCount");
+
+    private static final Optional<Method> LEGACY_DECK_ADD_TEXT =
+        LegacyVaultItemApi.findMethod(CardDeck.class, "addText", List.class, int.class, TooltipFlag.class, float.class);
+
+    private static final Optional<Method> DECK_GET_CORE = LegacyVaultItemApi.findMethod(CardDeck.class, "getCore");
+
+    private static final Optional<Method> LEGACY_DECK_SOCKET_MODIFIER =
+        LegacyVaultItemApi.findMethod(DeckSocketItem.class, "getDeckModifier", ItemStack.class);
 
 
     private LegacyVaultItemApi()
@@ -299,6 +322,64 @@ final class LegacyVaultItemApi
     {
         Stream<?> carried = (Stream<?>) LegacyVaultItemApi.invoke(LegacyVaultItemApi.activePotionMethod("carried"), null, player);
         return carried.map(ItemStack.class::cast).toList();
+    }
+
+
+    static boolean isVoidStone(Item item)
+    {
+        return VOID_STONE_ITEM.isPresent() && VOID_STONE_ITEM.get().isInstance(item);
+    }
+
+
+    static boolean isGearSealed(VaultGearData data)
+    {
+        if (GEAR_MARKS.isPresent())
+        {
+            return GearMarks.of(data).contains(GearMark.SEALED);
+        }
+
+        return LEGACY_GEAR_IS_SEALED.map(method -> (Boolean) LegacyVaultItemApi.invoke(method, data)).orElse(false);
+    }
+
+
+    static boolean hasShapedDeckModel()
+    {
+        return DECK_GET_CORE.isPresent();
+    }
+
+
+    static int deckSocketCount(CardDeck deck)
+    {
+        if (LEGACY_DECK_SOCKET_COUNT.isPresent())
+        {
+            return (Integer) LegacyVaultItemApi.invoke(LEGACY_DECK_SOCKET_COUNT.get(), deck);
+        }
+
+        return deck.getCore() != null ? 1 : 0;
+    }
+
+
+    static boolean hasLegacyDeckAddText()
+    {
+        return LEGACY_DECK_ADD_TEXT.isPresent();
+    }
+
+
+    static void legacyDeckAddText(CardDeck deck, List<Component> lines, int minIndex, TooltipFlag flag, float time)
+    {
+        LegacyVaultItemApi.invoke(LegacyVaultItemApi.required(LEGACY_DECK_ADD_TEXT), deck, lines, minIndex, flag, time);
+    }
+
+
+    @SuppressWarnings("unchecked")
+    static Optional<DeckModifier<?>> legacyDeckSocketModifier(ItemStack stack)
+    {
+        if (LEGACY_DECK_SOCKET_MODIFIER.isEmpty())
+        {
+            return Optional.empty();
+        }
+
+        return (Optional<DeckModifier<?>>) LegacyVaultItemApi.invoke(LEGACY_DECK_SOCKET_MODIFIER.get(), null, stack);
     }
 
 

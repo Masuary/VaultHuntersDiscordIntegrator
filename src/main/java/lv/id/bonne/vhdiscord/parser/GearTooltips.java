@@ -43,7 +43,6 @@ import iskallia.vault.item.gear.IVaultUsesItem;
 import iskallia.vault.item.gear.VaultCharmItem;
 import iskallia.vault.item.gear.VaultNecklaceItem;
 import iskallia.vault.item.gear.VaultUsesHelper;
-import iskallia.vault.item.gear.VoidStoneItem;
 import iskallia.vault.item.tool.JewelItem;
 import iskallia.vault.skill.prestige.helper.PrestigeHelper;
 import iskallia.vault.util.SidedHelper;
@@ -138,7 +137,7 @@ final class GearTooltips
             return;
         }
 
-        if (itemStack.getItem() instanceof VoidStoneItem && ModList.get().isLoaded(TooltipLines.WOLDS_VAULTS_MOD_ID))
+        if (LegacyVaultItemApi.isVoidStone(itemStack.getItem()) && ModList.get().isLoaded(TooltipLines.WOLDS_VAULTS_MOD_ID))
         {
             return;
         }
@@ -294,7 +293,7 @@ final class GearTooltips
             TooltipColorHints.record("Imbued", new TextComponent("Imbued").withStyle(Style.EMPTY.withColor(IMBUED_COLOUR)));
         }
 
-        if (data.isSealed())
+        if (LegacyVaultItemApi.isGearSealed(data))
         {
             builder.append("\n").append("**Sealed**");
             TooltipColorHints.record("Sealed", new TextComponent("Sealed").withStyle(Style.EMPTY.withColor(SEALED_COLOUR)));
@@ -455,7 +454,7 @@ final class GearTooltips
                     new TextComponent("Right click to identify").withStyle(ChatFormatting.GRAY));
             }
         }
-        else if (itemStack.getItem() instanceof VoidStoneItem voidStone && identified)
+        else if (LegacyVaultItemApi.isVoidStone(itemStack.getItem()) && itemStack.getItem() instanceof IVaultUsesItem voidStone && identified)
         {
             TooltipLines.appendGameLine(builder, GearTooltips.usesLine(voidStone, itemStack));
         }

@@ -19,6 +19,14 @@ public class SDLinkModConfiguration extends MixinConfigPlugin
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName)
     {
-        return LoadingModList.get().getModFileById("sdlink") != null;
+        if (LoadingModList.get().getModFileById("sdlink") == null)
+        {
+            return false;
+        }
+        if (mixinClassName.endsWith(".MixinAchievementCompleteTask"))
+        {
+            return getClass().getClassLoader().getResource("iskallia/vault/task/AchievementCompleteTask.class") != null;
+        }
+        return true;
     }
 }

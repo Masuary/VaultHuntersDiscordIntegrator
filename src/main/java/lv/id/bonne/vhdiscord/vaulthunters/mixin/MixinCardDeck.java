@@ -10,10 +10,10 @@ package lv.id.bonne.vhdiscord.vaulthunters.mixin;
 import java.util.List;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-import iskallia.vault.core.card.CardDeck;
 import iskallia.vault.core.card.modifier.deck.DeckModifier;
 import lv.id.bonne.vhdiscord.vaulthunters.DeckModifierTextWriter;
 import lv.id.bonne.vhdiscord.vaulthunters.DeckTextGreedTier;
@@ -28,7 +28,8 @@ import net.minecraft.world.item.TooltipFlag;
  * the 4-argument {@code addText} only calls the 5-argument one, which holds these calls; before it (Wold's Vaults) the
  * 4-argument one does.
  */
-@Mixin(value = CardDeck.class, remap = false)
+@Pseudo
+@Mixin(targets = "iskallia.vault.core.card.CardDeck", remap = false)
 public abstract class MixinCardDeck
 {
     @Redirect(method = {

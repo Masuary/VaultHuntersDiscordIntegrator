@@ -18,6 +18,9 @@ import iskallia.vault.core.card.CardCondition;
 import iskallia.vault.core.card.CardEntry;
 import iskallia.vault.core.card.CardPos;
 import iskallia.vault.core.card.CardProperty;
+import iskallia.vault.core.card.deck.CoreLine;
+import iskallia.vault.core.card.deck.CoreLineText;
+import iskallia.vault.core.card.deck.DeckCore;
 import iskallia.vault.core.card.modifier.card.GearCardModifier;
 import iskallia.vault.core.card.modifier.deck.BountyDeckModifier;
 import iskallia.vault.core.card.modifier.deck.DeckModifier;
@@ -70,7 +73,26 @@ final class CardTooltips
 
     static void handleDeckSocketTooltip(StringBuilder builder, ItemStack itemStack)
     {
-        DeckSocketItem.getDeckModifier(itemStack).
+        if (LegacyVaultItemApi.hasShapedDeckModel())
+        {
+            Optional<DeckCore> core = DeckSocketItem.getCore(itemStack);
+            if (core.isPresent())
+            {
+                for (CoreLine line : core.get().lines())
+                {
+                    Component headline = CoreLineText.headline(line);
+                    TooltipLines.appendStyledLine(builder, headline.getString(), headline);
+                    if (line.kind().isStat())
+                    {
+                        Component requirement = CoreLineText.requirement(line, null);
+                        TooltipLines.appendStyledLine(builder, requirement.getString(), requirement);
+                    }
+                }
+                return;
+            }
+        }
+
+        LegacyVaultItemApi.legacyDeckSocketModifier(itemStack).
             map(DeckTooltips::modifierLines).
             ifPresent(lines -> lines.forEach(line -> TooltipLines.appendStyledLine(builder, line.getString(), line)));
     }
@@ -257,7 +279,9 @@ final class CardTooltips
     {
         CardDeckItem.getCardDeck(itemStack).filter(DeckTooltips::isDescribable).ifPresent(deck ->
         {
-            int greedTier = DeckTooltips.greedTierOf(linkingPlayer);
+            int scaleInput = LegacyVaultItemApi.hasShapedDeckModel() ?
+                DeckTooltips.vaultLevelOf(linkingPlayer) :
+                DeckTooltips.greedTierOf(linkingPlayer);
             Map<CardPos, Card> cards = deck.getCards();
             long filledSlots = cards.values().stream().
                 filter(card -> card != null && !card.getEntries().isEmpty()).count();
@@ -289,7 +313,7 @@ final class CardTooltips
 
             List<VaultGearAttributeInstance<?>> attributes = LegacyVaultItemApi.hasTierlessDeckAttributes() ?
                 LegacyVaultItemApi.deckSnapshotAttributes(deck) :
-                deck.getSnapshotAttributes(greedTier);
+                deck.getSnapshotAttributes(scaleInput);
 
             if (!attributes.isEmpty())
             {
@@ -310,7 +334,27 @@ final class CardTooltips
                 builder.append("\n");
             }
 
-            CardTooltips.appendDeckSockets(builder, DeckTooltips.deckLines(deck, greedTier));
+            if (LegacyVaultItemApi.hasShapedDeckModel())
+            {
+                DeckCore core = deck.getCore();
+                if (core != null)
+                {
+                    builder.append("**Core:** ").append(core.name()).append("\n");
+                    for (CoreLine line : core.lines())
+                    {
+                        builder.append(" ").append(TooltipLines.DOT).append(" ").
+                            append(CoreLineText.headline(line).getString()).append("\n");
+                        if (line.kind().isStat())
+                        {
+                            builder.append("   ").append(CoreLineText.requirement(line, null).getString()).append("\n");
+                        }
+                    }
+                }
+            }
+            else
+            {
+                CardTooltips.appendDeckSockets(builder, DeckTooltips.deckLines(deck, linkingPlayer));
+            }
         });
     }
 

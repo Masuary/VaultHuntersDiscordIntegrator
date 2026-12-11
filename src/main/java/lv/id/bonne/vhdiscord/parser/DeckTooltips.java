@@ -17,6 +17,7 @@ import org.slf4j.Logger;
 
 import iskallia.vault.core.card.CardDeck;
 import iskallia.vault.core.card.modifier.deck.DeckModifier;
+import iskallia.vault.util.SidedHelper;
 import iskallia.vault.world.data.PlayerGreedTreeData;
 import lv.id.bonne.vhdiscord.vaulthunters.DeckTextGreedTier;
 import net.minecraft.network.chat.Component;
@@ -56,7 +57,7 @@ public final class DeckTooltips
      * @param greedTier the greed tier the attributes' greed bonus is worked out for (Vault Hunters 7209 and later).
      * @return the lines, blank lines included.
      */
-    public static List<Component> deckLines(CardDeck deck, int greedTier)
+    public static List<Component> deckLines(CardDeck deck, ServerPlayer linkingPlayer)
     {
         List<Component> lines = new ArrayList<>();
 
@@ -65,41 +66,41 @@ public final class DeckTooltips
             return lines;
         }
 
-        int previousGreedTier = DeckTextGreedTier.get();
-        DeckTextGreedTier.set(greedTier);
+        if (LegacyVaultItemApi.hasLegacyDeckAddText())
+        {
+            int previousGreedTier = DeckTextGreedTier.get();
+            DeckTextGreedTier.set(DeckTooltips.greedTierOf(linkingPlayer));
 
-        try
-        {
-            deck.addText(lines, 0, TooltipFlag.Default.NORMAL, 0f);
+            try
+            {
+                LegacyVaultItemApi.legacyDeckAddText(deck, lines, 0, TooltipFlag.Default.NORMAL, 0f);
+            }
+            finally
+            {
+                DeckTextGreedTier.set(previousGreedTier);
+            }
         }
-        finally
+        else
         {
-            DeckTextGreedTier.set(previousGreedTier);
+            deck.addText(lines, 0, TooltipFlag.Default.NORMAL, 0f, DeckTooltips.vaultLevelOf(linkingPlayer));
         }
 
         return lines;
     }
 
 
-    /**
-     * Whether a deck's text and picture may be built: its socket and slot counts come from the linked item's NBT and
-     * the game's own deck text repeats a mark per socket.
-     *
-     * @param deck the deck.
-     * @return true for any deck the game makes.
-     */
     public static boolean isDescribable(CardDeck deck)
     {
-        return TooltipLimits.isDescribableDeck(deck.getSocketCount(), deck.getSlots().size());
+        return TooltipLimits.isDescribableDeck(LegacyVaultItemApi.deckSocketCount(deck), deck.getSlots().size());
     }
 
 
-    /**
-     * A player's greed tier as the server keeps it.
-     *
-     * @param player the player, or null when unknown.
-     * @return the greed tier, 0 for an unknown player.
-     */
+    public static int vaultLevelOf(ServerPlayer player)
+    {
+        return player == null ? 0 : SidedHelper.getVaultLevel(player);
+    }
+
+
     public static int greedTierOf(ServerPlayer player)
     {
         return player == null ? 0 : PlayerGreedTreeData.get(player.server).getGreedTier(player);
