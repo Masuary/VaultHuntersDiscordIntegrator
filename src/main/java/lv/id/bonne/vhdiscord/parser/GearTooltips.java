@@ -400,8 +400,9 @@ final class GearTooltips
                     String full = oneLine.get().getString();
                     String name = nameLine.get().getString();
                     String prefix = name + ": ";
-                    builder.append("**Unique Effect:** ").append(name).append("\n");
-                    TooltipColorHints.recordValue("Unique Effect", nameLine.get());
+                    MutableComponent headerComponent = new TextComponent("Unique Effect: ").withStyle(ChatFormatting.WHITE)
+                        .append(nameLine.get());
+                    TooltipLines.appendStyledLine(builder, "**Unique Effect:** " + name, headerComponent);
                     if (full.startsWith(prefix))
                     {
                         MutableComponent description = GearTooltips.stripLeadingText(oneLine.get(), prefix.length());
