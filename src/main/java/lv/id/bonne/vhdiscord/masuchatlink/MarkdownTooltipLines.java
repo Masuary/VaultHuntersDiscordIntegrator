@@ -52,7 +52,7 @@ public final class MarkdownTooltipLines
 
     private static final Pattern WHOLE_BOLD = Pattern.compile("^\\*\\*([^*]+)\\*\\*(.*)$");
 
-    private static final Pattern TIER = Pattern.compile("^(.*?)( \\((?:\\*\\*Legendary\\*\\* )?T\\d+.*\\))$");
+    private static final Pattern TIER = Pattern.compile("^(.*?)( \\((?:\\*\\*Legendary\\*\\* )?(?:T\\d+.*|[^()]+)\\))$");
 
 
     private MarkdownTooltipLines()
@@ -153,8 +153,9 @@ public final class MarkdownTooltipLines
         }
 
         Matcher tier = TIER.matcher(line);
-        String body = tier.matches() ? tier.group(1) : line;
-        String tierText = tier.matches() ? MarkdownTooltipLines.plain(tier.group(2)) : null;
+        boolean tierMatched = tier.matches() && MarkdownTooltipLines.styledModifier(MarkdownTooltipLines.plain(tier.group(1)), hints.lines()) != null;
+        String body = tierMatched ? tier.group(1) : line;
+        String tierText = tierMatched ? MarkdownTooltipLines.plain(tier.group(2)) : null;
         List<TooltipSegment> styled = MarkdownTooltipLines.styledModifier(MarkdownTooltipLines.plain(body), hints.lines());
         List<TooltipSegment> segments = new ArrayList<>();
 
