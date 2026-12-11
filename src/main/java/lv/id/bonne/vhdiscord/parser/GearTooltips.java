@@ -299,29 +299,34 @@ final class GearTooltips
             });
 
             // Add Implicits
-            List<VaultGearModifier<?>> implicits = data.getModifiers(VaultGearModifier.AffixType.IMPLICIT);
+            List<VaultGearModifier<?>> implicits = GearTooltips.regularAffixes(data, VaultGearModifier.AffixType.IMPLICIT);
 
             if (!implicits.isEmpty())
             {
-                GearTooltips.addAffixList(builder, data, VaultGearModifier.AffixType.IMPLICIT, itemStack);
+                GearTooltips.addAffixList(builder, data, VaultGearModifier.AffixType.IMPLICIT, implicits, itemStack);
                 builder.append("\n");
             }
 
             int maxPrefixes = data.getFirstValue(ModGearAttributes.PREFIXES).orElse(0);
-            List<VaultGearModifier<?>> prefixes = data.getModifiers(VaultGearModifier.AffixType.PREFIX);
+            List<VaultGearModifier<?>> prefixes = GearTooltips.regularAffixes(data, VaultGearModifier.AffixType.PREFIX);
 
-            if (maxPrefixes > 0 || !prefixes.isEmpty())
+            if (!prefixes.isEmpty() || maxPrefixes > data.getModifiers(VaultGearModifier.AffixType.PREFIX).size())
             {
-                GearTooltips.addAffixList(builder, data, VaultGearModifier.AffixType.PREFIX, itemStack);
+                GearTooltips.addAffixList(builder, data, VaultGearModifier.AffixType.PREFIX, prefixes, itemStack);
                 builder.append("\n");
             }
 
             int maxSuffixes = data.getFirstValue(ModGearAttributes.SUFFIXES).orElse(0);
-            List<VaultGearModifier<?>> suffixes = data.getModifiers(VaultGearModifier.AffixType.SUFFIX);
+            List<VaultGearModifier<?>> suffixes = GearTooltips.regularAffixes(data, VaultGearModifier.AffixType.SUFFIX);
 
-            if (maxSuffixes > 0 || !suffixes.isEmpty())
+            if (!suffixes.isEmpty() || maxSuffixes > data.getModifiers(VaultGearModifier.AffixType.SUFFIX).size())
             {
-                GearTooltips.addAffixList(builder, data, VaultGearModifier.AffixType.SUFFIX, itemStack);
+                GearTooltips.addAffixList(builder, data, VaultGearModifier.AffixType.SUFFIX, suffixes, itemStack);
+            }
+
+            if (LegacyVaultItemApi.hasUniqueEffects())
+            {
+                GearTooltips.appendUniqueEffects(builder, data, itemStack);
             }
 
             if (LegacyVaultItemApi.hasDrip())
@@ -361,6 +366,79 @@ final class GearTooltips
                 new TextComponent("Corrupted").withStyle(Style.EMPTY.withColor(CORRUPTED_COLOUR)).
                     append(new TextComponent(" (Unmodifiable Item)").withStyle(ChatFormatting.GRAY)));
         }
+    }
+
+
+    private static List<VaultGearModifier<?>> regularAffixes(VaultGearData data, VaultGearModifier.AffixType type)
+    {
+        List<VaultGearModifier<?>> modifiers = data.getModifiers(type);
+        if (!LegacyVaultItemApi.hasUniqueEffects())
+        {
+            return modifiers;
+        }
+        return modifiers.stream().filter(modifier -> !UniqueEffects.isUniqueEffect(modifier)).toList();
+    }
+
+
+    private static void appendUniqueEffects(StringBuilder builder, VaultGearData data, ItemStack itemStack)
+    {
+        for (VaultGearModifier.AffixType type : List.of(
+            VaultGearModifier.AffixType.IMPLICIT,
+            VaultGearModifier.AffixType.PREFIX,
+            VaultGearModifier.AffixType.SUFFIX))
+        {
+            for (VaultGearModifier<?> modifier : data.getModifiers(type))
+            {
+                if (!UniqueEffects.isUniqueEffect(modifier))
+                {
+                    continue;
+                }
+                Optional<MutableComponent> nameLine = UniqueEffects.nameLine(modifier);
+                Optional<MutableComponent> oneLine = UniqueEffects.oneLine(modifier, itemStack, true);
+                if (nameLine.isPresent() && oneLine.isPresent())
+                {
+                    String full = oneLine.get().getString();
+                    String name = nameLine.get().getString();
+                    String prefix = name + ": ";
+                    builder.append("**Unique Effect:** ").append(name).append("\n");
+                    TooltipColorHints.recordValue("Unique Effect", nameLine.get());
+                    if (full.startsWith(prefix))
+                    {
+                        MutableComponent description = GearTooltips.stripLeadingText(oneLine.get(), prefix.length());
+                        TooltipLines.appendStyledLine(builder, description.getString(), description);
+                    }
+                    else
+                    {
+                        TooltipLines.appendStyledLine(builder, full, oneLine.get());
+                    }
+                }
+            }
+        }
+    }
+
+
+    private static MutableComponent stripLeadingText(Component component, int charsToSkip)
+    {
+        int[] remaining = {charsToSkip};
+        MutableComponent out = new TextComponent("");
+        component.visit((style, text) ->
+        {
+            if (remaining[0] >= text.length())
+            {
+                remaining[0] -= text.length();
+            }
+            else
+            {
+                String kept = remaining[0] > 0 ? text.substring(remaining[0]) : text;
+                remaining[0] = 0;
+                if (!kept.isEmpty())
+                {
+                    out.append(new TextComponent(kept).withStyle(style));
+                }
+            }
+            return Optional.empty();
+        }, Style.EMPTY);
+        return out;
     }
 
 
@@ -858,13 +936,13 @@ final class GearTooltips
     private static void addAffixList(StringBuilder builder,
         VaultGearData data,
         VaultGearModifier.AffixType type,
+        List<VaultGearModifier<?>> affixes,
         ItemStack itemStack)
     {
-        List<VaultGearModifier<?>> affixes = data.getModifiers(type);
-
         VaultGearAttribute<Integer> affixAttribute = (type == VaultGearModifier.AffixType.PREFIX) ?
             ModGearAttributes.PREFIXES : ModGearAttributes.SUFFIXES;
 
+        int totalAffixes = data.getModifiers(type).size();
         int emptyAffixes = data.getFirstValue(affixAttribute).orElse(0);
 
         builder.append("**").
@@ -875,7 +953,7 @@ final class GearTooltips
 
         if (type != VaultGearModifier.AffixType.IMPLICIT)
         {
-            for (int i = 0; i < emptyAffixes - affixes.size(); i++)
+            for (int i = 0; i < emptyAffixes - totalAffixes; i++)
             {
                 builder.append(GearTooltips.createEmptyAffix(type));
                 builder.append("\n");
@@ -899,16 +977,6 @@ final class GearTooltips
         VaultGearModifier.AffixType type,
         ItemStack stack)
     {
-        if (LegacyVaultItemApi.hasUniqueEffects())
-        {
-            Optional<MutableComponent> uniqueLine = UniqueEffects.oneLine(modifier, stack, false);
-            if (uniqueLine.isPresent())
-            {
-                TooltipLines.appendStyledLine(builder, uniqueLine.get().getString(), uniqueLine.get());
-                return;
-            }
-        }
-
         Optional.ofNullable(modifier.getAttribute().getReader().getDisplay(modifier, data, type, stack)).
             map(text -> {
                 MutableComponent styled = AffixCategoryStyle.apply(modifier, text);
