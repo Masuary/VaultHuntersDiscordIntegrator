@@ -26,7 +26,7 @@ Forge 1.18.2 server-side mod that bridges Vault Hunters items and events to Disc
 - `lv.id.bonne.vhdiscord.masuchatlink` - `MasuChatLinkEventListener` (entry for linked items: parses the hover NBT, which comes from the player's client and is untrusted), `MarkdownTooltipLines` (description to picture lines), `DeckPicture` (deck screen)
 - `lv.id.bonne.vhdiscord.parser` - item text, see below
 - `lv.id.bonne.vhdiscord.dcintegration`, `.mc2discord`, `.sdlink` - upstream bot mixins and configs (not loaded on our servers; left as upstream wrote them)
-- `lv.id.bonne.vhdiscord.vaulthunters` - `DeckTextGreedTier` and `DeckModifierTextWriter` (state the deck mixin reads, kept here so `vaulthunters.mixin` never imports `parser`), `VaultHuntersModConfiguration`; `.mixin` - VH accessor mixins and the server-only text mixins
+- `lv.id.bonne.vhdiscord.vaulthunters` - `DeckTextGreedTier`, `CardTextViewerLevel` and `DeckModifierTextWriter` (state the deck/card mixins read, kept here so `vaulthunters.mixin` never imports `parser`), `VaultHuntersModConfiguration`; `.mixin` - VH accessor mixins and the server-only text mixins
 
 Package dependencies run one way: root -> `masuchatlink` -> `parser` -> `vaulthunters` (`.mixin` -> `vaulthunters`).
 
@@ -36,7 +36,7 @@ Four mixin JSON files in `src/main/resources/`:
 - `mixins.vhdiscord.dcintegration.json` - 7 mixins, conditional on dcintegration mod (`MixinAchievementCompleteTask` is `@Pseudo` and gated on `AchievementCompleteTask` presence, removed in VH 7275)
 - `mixins.vhdiscord.mc2discord.json` - 1 mixin, conditional on mc2discord (excludes v3.x)
 - `mixins.vhdiscord.sdlink.json` - 7 mixins, conditional on sdlink mod (`MixinAchievementCompleteTask` gated on `AchievementCompleteTask` presence)
-- `mixins.vhdiscord.vaulthunters.json` - always loaded, server only: 2 accessor mixins, plus `MixinCardDeck` (`@Pseudo` for pre-7275/Wold's 4-arg `addText`), `MixinDeckModifier` and `MixinDeckModifierShiftKey`, which let VH's client-side deck tooltip (and Wold's Vaults' deck modifiers, `@Pseudo`) run on a dedicated server for `parser/DeckTooltips`, and `MixinVaultGearModifierReader` and `MixinVaultCharmItem`, which answer `applyAccessibilityColour` and the god charm name as the default options do (since 7209 `ModOptions` cannot initialise on a dedicated server; without the charm one every server lookup of an identified god charm's name throws, Quark links included). On VH 7275+ (`1.15.0`), `GearTooltips`, `CardTooltips`, `DeckTooltips`, and `DeckPicture` use `GearMarks`, 5-arg `CardDeck.addText(..., level)`, vault-level scaling, and `DeckCore` + `CoreLineText`, while falling back via `LegacyVaultItemApi` on older VH/Wold's builds. A new deck modifier class that asks `Screen.hasShiftDown()` belongs in `MixinDeckModifierShiftKey`; until then it is written by name.
+- `mixins.vhdiscord.vaulthunters.json` - always loaded, server only: 2 accessor mixins, plus `MixinCardDeck` (`@Pseudo` for pre-7275/Wold's 4-arg `addText`), `MixinDeckCardValues` (`@Pseudo`, supplies the linking player's clamped vault level to `DeckCardValues.viewerLevel()` while building stat card tooltips on a dedicated server), `MixinDeckModifier` and `MixinDeckModifierShiftKey`, which let VH's client-side deck tooltip (and Wold's Vaults' deck modifiers, `@Pseudo`) run on a dedicated server for `parser/DeckTooltips`, and `MixinVaultGearModifierReader` and `MixinVaultCharmItem`, which answer `applyAccessibilityColour` and the god charm name as the default options do (since 7209 `ModOptions` cannot initialise on a dedicated server; without the charm one every server lookup of an identified god charm's name throws, Quark links included). On VH 7275+ (`1.15.0`+), `GearTooltips`, `CardTooltips`, `DeckTooltips`, and `DeckPicture` use `GearMarks`, 5-arg `CardDeck.addText(..., level)`, vault-level scaling, `DeckCardText.addStatCard` + `DeckCardValues` + `DeckLinks` (individual cards since `1.16.1`), and `DeckCore` + `CoreLineText`, while falling back via `LegacyVaultItemApi` on older VH/Wold's builds. A new deck modifier class that asks `Screen.hasShiftDown()` belongs in `MixinDeckModifierShiftKey`; until then it is written by name.
 
 ### Item text (`parser`)
 
@@ -79,7 +79,7 @@ Always verify methods exist in the actual compiled dependency before using them.
 
 ## Tests
 
-`src/test` (JUnit 5): `TooltipLimitsTest`, `HeartRowTest`. Classes that touch Vault Hunters need its bootstrap and are checked with the golden probe instead.
+`src/test` (JUnit 5): `TooltipLimitsTest`, `HeartRowTest`, `ShapedCardLinesTest`. Classes that touch Vault Hunters need its bootstrap and are checked with the golden probe instead.
 
 ## Conventions
 

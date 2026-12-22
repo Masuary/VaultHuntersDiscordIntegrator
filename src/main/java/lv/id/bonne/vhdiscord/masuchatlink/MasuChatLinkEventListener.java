@@ -18,6 +18,7 @@ import com.masuary.masuchatlink.api.TooltipSlot;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.logging.LogUtils;
+import iskallia.vault.item.CardItem;
 import iskallia.vault.item.CoinPouchItem;
 import iskallia.vault.item.modification.ReforgeTagModificationFocus;
 import lv.id.bonne.vhdiscord.parser.TooltipColorHints;
@@ -342,7 +343,7 @@ public class MasuChatLinkEventListener
      */
     private boolean hidesServerLines(ItemStack itemStack)
     {
-        return itemStack.getItem() instanceof ReforgeTagModificationFocus;
+        return itemStack.getItem() instanceof ReforgeTagModificationFocus || itemStack.getItem() instanceof CardItem;
     }
 
 

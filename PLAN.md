@@ -1,5 +1,13 @@
 # Vault Hunters Discord Integrator (fork, branch masuchatlink): plan
 
+## 1.16.1: VH Remastered 4.0.2/4.0.3 (the_vault 7275/7285) individual card tooltips - Done (2026-12-22)
+
+Fixed linked individual `the_vault:card` items showing legacy pre-4.0.2 rolled values and layout (`Tier:`, `Color:`, `Type:`, `Groups:`, `+1.5 Ability Power (1.5-7.5, T1: 1.5)`, `> For Each ...`) instead of the 4.0.2/4.0.3 shaped card tooltip (`+13.07 Ability Power`, `Grows with your level` when below cap, `Linked: this card is worth +7.5% more for each Blue card on its diagonals`, `Tier 1, Blue, Foil, Linked`).
+- [x] `CardTooltips.handleCardTooltip` now takes `ServerPlayer linkingPlayer` and branches on `LegacyVaultItemApi.hasShapedDeckModel()`: stat cards call `DeckCardText.addStatCard(..., false)` with `CardTextViewerLevel` + `@Pseudo` `MixinDeckCardValues` supplying the linking player's clamped vault level (or `levelCap()` when null); non-stat cards emit server-safe modifier/condition text without calling client-only `GearCardModifier.addText`; all shaped cards emit the `Tier X, Color, Foil, Linked` footer matching `Card.addText`. Pre-7275 / Wold's Vaults keeps `handleLegacyCardTooltip`.
+- [x] `MasuChatLinkEventListener.hidesServerLines` includes `CardItem` so server-side generic lines on Resource/empty cards never duplicate the footer.
+- [x] `ShapedCardLinesTest` added; `sh ./gradlew --parallel --max-workers=8 clean build` passes with zero warnings; `Get-JarInfo.ps1` `0` problems; `jar-link-check` clean against both VH `7275` and `7285` (470/470 refs) and only gated 7209+/7275+ refs missing on Wold's `6884`.
+- [x] Before/after live server probe on local `VH-Remastered` `MAIN` (`the_vault` `7285`, `/mnt/data/AI/work/vhdiscord-card-tooltips-2026-12-22/probe/`) confirmed `1.16.0` (`+1.5 Ability Power (1.5-7.5, T1: 1.5)`) -> `1.16.1` (`+13.07 Ability Power` at Lv 109, `+5.66 Ability Power` + `Grows with your level` at Lv 50, whole-number Health card, Ability card, Resource card, empty card, `0` `vhdiscord` errors/warnings).
+
 ## VH Remastered 4.0.1 (the_vault 7226) potion tooltip: Skyvault Update 4 phase R2, 2026-11-23
 
 Sir chose to update the potion link tooltip now (project `PLAN.md` "Phase R2", `/mnt/data/Projects/skyvault-update4-2026-11-20/`). Version stays 1.14.0 (not shipped); still compiles against 7209.

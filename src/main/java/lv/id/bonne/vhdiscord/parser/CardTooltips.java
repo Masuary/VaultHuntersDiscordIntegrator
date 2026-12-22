@@ -20,7 +20,12 @@ import iskallia.vault.core.card.CardPos;
 import iskallia.vault.core.card.CardProperty;
 import iskallia.vault.core.card.deck.CoreLine;
 import iskallia.vault.core.card.deck.CoreLineText;
+import iskallia.vault.core.card.deck.DeckCardText;
+import iskallia.vault.core.card.deck.DeckCardValues;
 import iskallia.vault.core.card.deck.DeckCore;
+import iskallia.vault.core.card.deck.DeckLinks;
+import iskallia.vault.core.card.deck.DeckRowKey;
+import iskallia.vault.core.card.modifier.card.CardModifier;
 import iskallia.vault.core.card.modifier.card.GearCardModifier;
 import iskallia.vault.core.card.modifier.deck.BountyDeckModifier;
 import iskallia.vault.core.card.modifier.deck.DeckModifier;
@@ -37,6 +42,7 @@ import iskallia.vault.gear.reader.VaultGearModifierReader;
 import iskallia.vault.item.CardDeckItem;
 import iskallia.vault.item.CardItem;
 import iskallia.vault.item.DeckSocketItem;
+import lv.id.bonne.vhdiscord.vaulthunters.CardTextViewerLevel;
 import lv.id.bonne.vhdiscord.vaulthunters.mixin.CardEntryAccessor;
 import lv.id.bonne.vhdiscord.vaulthunters.mixin.GearCardModifierAccessor;
 import net.minecraft.ChatFormatting;
@@ -59,6 +65,11 @@ final class CardTooltips
      * The colour the game's card tooltip gives types and groups.
      */
     private static final int CARD_GROUP_COLOUR = 0xCCCCCC;
+
+    /**
+     * The colour the game's 4.0.2+ card tooltip gives Foil in its details footer.
+     */
+    private static final int CARD_FOIL_COLOUR = 0xC99FFF;
 
     /**
      * How the game's deck tooltip starts its sockets line.
@@ -171,10 +182,183 @@ final class CardTooltips
     }
 
 
-    static void handleCardTooltip(StringBuilder builder, ItemStack itemStack)
+    static void handleCardTooltip(StringBuilder builder, ItemStack itemStack, ServerPlayer linkingPlayer)
     {
         Card card = CardItem.getCard(itemStack);
 
+        if (LegacyVaultItemApi.hasShapedDeckModel())
+        {
+            CardTooltips.handleShapedCardTooltip(builder, card, linkingPlayer);
+            return;
+        }
+
+        CardTooltips.handleLegacyCardTooltip(builder, card);
+    }
+
+
+    private static void handleShapedCardTooltip(StringBuilder builder, Card card, ServerPlayer linkingPlayer)
+    {
+        List<Component> lines = new ArrayList<>();
+        Optional<DeckRowKey> rowKey = DeckRowKey.of(card);
+
+        if (rowKey.isPresent() && rowKey.get().isStat())
+        {
+            int viewerLevel = linkingPlayer == null ?
+                DeckCardValues.levelCap() :
+                DeckCardValues.clampLevel(DeckTooltips.vaultLevelOf(linkingPlayer));
+            Integer previousLevel = CardTextViewerLevel.get();
+            CardTextViewerLevel.set(viewerLevel);
+
+            try
+            {
+                DeckCardText.addStatCard(lines, card, rowKey.get().id(), null, null, false);
+            }
+            finally
+            {
+                CardTextViewerLevel.set(previousLevel);
+            }
+        }
+        else
+        {
+            for (CardEntry entry : card.getEntries())
+            {
+                CardTooltips.appendShapedEntryLines(lines, entry, card.getTier());
+            }
+        }
+
+        Component details = CardTooltips.shapedCardDetailsLine(card);
+
+        if (details != null)
+        {
+            lines.add(details);
+        }
+
+        for (Component line : lines)
+        {
+            if (!line.getString().isBlank())
+            {
+                TooltipLines.appendStyledLine(builder, line.getString(), line);
+            }
+        }
+    }
+
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static void appendShapedEntryLines(List<Component> lines, CardEntry entry, int tier)
+    {
+        CardModifier<?> modifier = entry.getModifier();
+
+        if (modifier instanceof GearCardModifier<?> gearModifier)
+        {
+            GearCardModifierAccessor<?> accessor = (GearCardModifierAccessor<?>) gearModifier;
+
+            CardEntry.getForTier(accessor.getValues(), tier).ifPresent(value ->
+            {
+                VaultGearAttributeInstance instance = new VaultGearAttributeInstance(gearModifier.getAttribute(), value);
+                MutableComponent display =
+                    gearModifier.getAttribute().getReader().getDisplay(instance, VaultGearModifier.AffixType.PREFIX);
+
+                if (display != null)
+                {
+                    lines.add(display);
+                }
+            });
+        }
+        else if (modifier != null)
+        {
+            CardTooltips.appendServerSafePropertyText(lines, modifier, tier);
+        }
+
+        CardCondition condition = ((CardEntryAccessor) entry).getCondition();
+
+        if (condition != null)
+        {
+            CardTooltips.appendServerSafePropertyText(lines, condition, tier);
+        }
+    }
+
+
+    private static void appendServerSafePropertyText(List<Component> lines, CardProperty<?> property, int tier)
+    {
+        List<Component> components = new ArrayList<>();
+
+        try
+        {
+            property.addText(components, 0, TooltipFlag.Default.NORMAL, 0f, tier);
+            lines.addAll(components);
+        }
+        catch (RuntimeException | LinkageError failure)
+        {
+            if (VaultItemsHandler.GAME_TEXT_FAILURES.add(property.getClass().getName()))
+            {
+                VaultItemsHandler.LOGGER.warn("Card property {} cannot write its tooltip on the server; skipped",
+                    property.getClass().getName(), failure);
+            }
+        }
+    }
+
+
+    private static Component shapedCardDetailsLine(Card card)
+    {
+        List<Component> details = new ArrayList<>();
+
+        if (card.isUpgradableWithJuice())
+        {
+            details.add(new TextComponent("Tier " + card.getTier()).withStyle(Style.EMPTY.withColor(TooltipLines.LEVEL_COLOUR)));
+        }
+
+        List<CardEntry.Color> colors = new ArrayList<>(card.getColors());
+
+        if (!colors.isEmpty())
+        {
+            MutableComponent colorText = new TextComponent("");
+
+            for (int i = 0; i < colors.size(); i++)
+            {
+                if (i > 0)
+                {
+                    colorText.append(new TextComponent("/").withStyle(ChatFormatting.DARK_GRAY));
+                }
+
+                colorText.append(colors.get(i).getColoredText());
+            }
+
+            details.add(colorText);
+        }
+
+        if (DeckCardValues.isFoil(card))
+        {
+            details.add(new TextComponent("Foil").withStyle(Style.EMPTY.withColor(CARD_FOIL_COLOUR)));
+        }
+
+        if (DeckLinks.isLinked(card))
+        {
+            details.add(new TextComponent("Linked").withStyle(ChatFormatting.GRAY));
+        }
+
+        if (details.isEmpty())
+        {
+            return null;
+        }
+
+        MutableComponent line = new TextComponent("");
+
+        for (int i = 0; i < details.size(); i++)
+        {
+            if (i > 0)
+            {
+                line.append(new TextComponent(", ").withStyle(ChatFormatting.DARK_GRAY));
+            }
+
+            line.append(details.get(i));
+        }
+
+        return line;
+    }
+
+
+    private static void handleLegacyCardTooltip(StringBuilder builder, Card card)
+    {
         TooltipLines.appendGameLine(builder, new TextComponent("Tier: ").
             append(new TextComponent(String.valueOf(card.getTier())).withStyle(Style.EMPTY.withColor(TooltipLines.LEVEL_COLOUR))));
 

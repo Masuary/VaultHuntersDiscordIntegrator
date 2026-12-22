@@ -8,6 +8,7 @@
     "GearCardModifierAccessor",
     "CardEntryAccessor",
     "MixinCardDeck",
+    "MixinDeckCardValues",
     "MixinDeckModifier",
     "MixinDeckModifierShiftKey",
     "MixinVaultCharmItem",

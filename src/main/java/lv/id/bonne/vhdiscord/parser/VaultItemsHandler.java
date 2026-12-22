@@ -385,7 +385,7 @@ public class VaultItemsHandler
             }
             else if (itemStack.getItem() instanceof CardItem)
             {
-                CardTooltips.handleCardTooltip(builder, itemStack);
+                CardTooltips.handleCardTooltip(builder, itemStack, linkingPlayer);
                 return builder.toString();
             }
             else if (itemStack.getItem() instanceof CardDeckItem)
