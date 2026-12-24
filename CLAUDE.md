@@ -60,7 +60,7 @@ The listener attaches a `ChatRelayItem` with lines, slots and deck; the MasuCraf
 
 ### Vault Hunters Version
 
-- Compiles against Vault Hunters Remastered 7275 (Skyvault 4.0.2), see Build.
+- Compiles against Vault Hunters Remastered 7275 (Skyvault 4.0.2) by default, and builds/links cleanly against 7307 (Remastered 4.0.4, `1.16.2`+); see Build. `LegacyVaultItemApi` resolves `PotionRolls.amountOf` (7307+) with fallback to `valueOf` (7209-7285), and `VaultEtchingConfig.EtchingEntry.getDescription(boolean)` (7307+, `shiftDescription` expanded on Discord links) with fallback to `getDescription()`.
 - Decompiled 7209 source: `git show new:iskallia/vault/<path>` in `/mnt/data/Projects/skyvault-update4-2026-11-20/2-jar-diff/source-diff` (tag `old` = 6956).
 - Wold's Vaults runs Vault Hunters 3.21.6 (`/mnt/data/Minecraft/Servers/Wolds/servers/ZEST/mods/the_vault-1.18.2-3.21.6.6884.jar`): check a built jar against it with `~/.claude/tools/jar-link-check --package iskallia/vault/ --target <that jar> build/libs/vhdiscord-<version>.jar`; only the 7209 paths behind `LegacyVaultItemApi` and the id `switch` may be missing there.
 

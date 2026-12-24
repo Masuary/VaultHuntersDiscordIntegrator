@@ -733,7 +733,7 @@ final class GearTooltips
         TooltipLines.appendTextLine(builder, EtchingTooltipLines.tier(data.getFirstValue(ModGearAttributes.GREED_TIER).orElse(0)));
         builder.append("\n");
 
-        Component description = TextUtil.applyColorTags(GearTooltips.etchingDescription(entry.getDescription(), itemStack));
+        Component description = TextUtil.applyColorTags(GearTooltips.etchingDescription(LegacyVaultItemApi.etchingDescription(entry, true), itemStack));
         TooltipLines.appendStyledLine(builder, description.getString(), description);
         builder.append("\n");
 
@@ -787,7 +787,7 @@ final class GearTooltips
             TooltipLines.appendGameLine(builder, new TextComponent("Greed Tier: ").
                 append(new TextComponent(String.valueOf(greedTier)).withStyle(Style.EMPTY.withColor(TooltipLines.LEVEL_COLOUR)))));
 
-        Component description = TextUtil.applyColorTags(GearTooltips.etchingDescription(entry.getDescription(), itemStack));
+        Component description = TextUtil.applyColorTags(GearTooltips.etchingDescription(LegacyVaultItemApi.etchingDescription(entry, false), itemStack));
         TooltipLines.appendStyledLine(builder, description.getString(), description);
         builder.append("\n");
 

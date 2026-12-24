@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import iskallia.vault.config.gear.VaultEtchingConfig;
 import iskallia.vault.core.card.CardDeck;
 import iskallia.vault.core.card.modifier.deck.DeckModifier;
 import iskallia.vault.core.vault.Vault;
@@ -30,6 +31,8 @@ import iskallia.vault.item.DeckSocketItem;
 import iskallia.vault.item.ItemShardPouch;
 import iskallia.vault.item.SoulFlameItem;
 import iskallia.vault.item.bottle.BottleItem;
+import iskallia.vault.item.bottle.PotionEffect;
+import iskallia.vault.item.bottle.PotionRolls;
 import iskallia.vault.item.crystal.modifiers.CrystalModifiers;
 import iskallia.vault.item.gear.VaultCharmItem;
 import net.minecraft.network.chat.Component;
@@ -103,6 +106,15 @@ final class LegacyVaultItemApi
 
     private static final Optional<Method> LEGACY_DECK_SOCKET_MODIFIER =
         LegacyVaultItemApi.findMethod(DeckSocketItem.class, "getDeckModifier", ItemStack.class);
+
+    private static final Optional<Method> POTION_ROLLS_AMOUNT_OF =
+        LegacyVaultItemApi.findMethod(PotionRolls.class, "amountOf", Player.class, PotionEffect.class);
+
+    private static final Optional<Method> POTION_ROLLS_VALUE_OF =
+        LegacyVaultItemApi.findMethod(PotionRolls.class, "valueOf", Player.class, PotionEffect.class);
+
+    private static final Optional<Method> ETCHING_DESCRIPTION_SHIFT =
+        LegacyVaultItemApi.findMethod(VaultEtchingConfig.EtchingEntry.class, "getDescription", boolean.class);
 
 
     private LegacyVaultItemApi()
@@ -433,6 +445,30 @@ final class LegacyVaultItemApi
         }
 
         return (Optional<DeckModifier<?>>) LegacyVaultItemApi.invoke(LEGACY_DECK_SOCKET_MODIFIER.get(), null, stack);
+    }
+
+
+    static int potionRollValue(Player player, PotionEffect effect)
+    {
+        if (POTION_ROLLS_AMOUNT_OF.isPresent())
+        {
+            return (Integer) LegacyVaultItemApi.invoke(POTION_ROLLS_AMOUNT_OF.get(), null, player, effect);
+        }
+
+        Method valueOf = POTION_ROLLS_VALUE_OF.orElseThrow(
+            () -> new IllegalStateException("Neither PotionRolls.amountOf(Player, PotionEffect) nor valueOf(Player, PotionEffect) exists"));
+        return (Integer) LegacyVaultItemApi.invoke(valueOf, null, player, effect);
+    }
+
+
+    static String etchingDescription(VaultEtchingConfig.EtchingEntry entry, boolean shiftDown)
+    {
+        if (ETCHING_DESCRIPTION_SHIFT.isPresent())
+        {
+            return (String) LegacyVaultItemApi.invoke(ETCHING_DESCRIPTION_SHIFT.get(), entry, shiftDown);
+        }
+
+        return entry.getDescription();
     }
 
 

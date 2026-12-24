@@ -290,7 +290,7 @@ final class BottleTooltips
             {
                 shownEffects.add(effect.get());
                 TooltipLines.appendTextLine(builder,
-                    BottleTooltips.bottleEffectLine(player, effect.get(), PotionRolls.valueOf(player, effect.get())));
+                    BottleTooltips.bottleEffectLine(player, effect.get(), LegacyVaultItemApi.potionRollValue(player, effect.get())));
             }
             else
             {
